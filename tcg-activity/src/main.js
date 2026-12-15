@@ -21,6 +21,7 @@ import { elIcon } from './element-icons.js';
 import { cardElement, ELEMENTS, ELEMENT_ORDER } from './elements.js';
 import { releaseEffects, initEffects, fillViewerEffect, nameBadge, playOnMember, effectsEnabled, packPrank, runPackPrank, breakable, badgeOf } from './effects-ui.js';
 import { openChooser, showMultiReveal } from './ui-v2-open.js';
+import { makeOpenGate } from './open-gate.js';
 import { initV2, closeMemberOnShell, renderHomeV2, renderCollectionV2, disposeHomeV2, paintVoice, paintPulls, homeTick, openMember, refreshCollectionBadge, avatarHTML, toast } from './ui-v2.js';
 import { openNotifsV2, openLeaderboardV2, renderLeaderboardV2, renderTradingV2, tradeActions, openTradeWith, liveTrades } from './ui-v2-social.js';
 import { initDailies } from './ui-v2-dailies.js';
@@ -753,7 +754,10 @@ const openDeps = () => ({
 });
 // The Open window deps (UI-33): the dock OPEN and the set_required fallback of openPacks use this one object.
 const openWindowDeps = { api, packs: () => packsAvailable, onPick: (n, set) => openPacks(n, set) };
+// One open at a time: a tap while an open runs or a reveal shows does nothing (open-gate.js).
+const openGate = makeOpenGate(() => !el('stage')?.classList.contains('hidden'));
 async function openPacks(count, set) {
+  if (!openGate.tryStart()) return;
   const n = [1, 5, 10].includes(count) ? count : 1; // a click handler passes an event
   // The set of the v3 Open window (UI-33). The v2 callers pass none: the request stays { instanceId, count }.
   const s = typeof set === 'string' && set ? set : undefined;
@@ -782,6 +786,7 @@ async function openPacks(count, set) {
   } catch {
     note('Could not open right now.');
   } finally {
+    openGate.done();
     if (!revealed) releaseFeed();
     refreshPackStatus(); // packs were consumed — hides the button when none remain
   }
